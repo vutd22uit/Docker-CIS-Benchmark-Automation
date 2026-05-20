@@ -1,0 +1,4 @@
+# Replace 192.168.1.8 with your Docker host IP or hostname.
+# SSH host keys must be pre-accepted (run: ssh-keyscan <host> >> ~/.ssh/known_hosts).
+[docker]
+192.168.1.8

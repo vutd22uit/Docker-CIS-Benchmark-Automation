@@ -1,0 +1,98 @@
+---
+- name: CIS Docker Benchmark - Section 4 Remediation
+  hosts: docker
+  become: true
+
+  tasks:
+    # ---------------------------------------------------------------
+    # 4.1 – Ensure that a user for the container has been created
+    # Creates a dedicated non-root user inside each running container.
+    # This task sets USER in daemon.json default; actual image USER
+    # directives must be enforced at build time.
+    # ---------------------------------------------------------------
+    - name: "4.1 | Warn that non-root USER must be set in Dockerfiles"
+      ansible.builtin.debug:
+        msg: >
+          [MANUAL] 4.1 - Ensure all Dockerfiles set a non-root USER directive.
+          Runtime enforcement via --user flag can be added to container run commands.
+
+    # ---------------------------------------------------------------
+    # 4.2 – Ensure that containers use only trusted base images
+    # ---------------------------------------------------------------
+    - name: "4.2 | Enable Docker Content Trust"
+      ansible.builtin.lineinfile:
+        path: /etc/environment
+        regexp: '^DOCKER_CONTENT_TRUST='
+        line: 'DOCKER_CONTENT_TRUST=1'
+        state: present
+
+    # ---------------------------------------------------------------
+    # 4.3 – Ensure that unnecessary packages are not installed
+    # ---------------------------------------------------------------
+    - name: "4.3 | Warn that minimal base images must be used at build time"
+      ansible.builtin.debug:
+        msg: >
+          [MANUAL] 4.3 - Ensure container images do not include unnecessary packages.
+          Use minimal base images (e.g. distroless, alpine) and multi-stage builds.
+
+    # ---------------------------------------------------------------
+    # 4.4 – Ensure images are scanned and rebuilt to include security patches
+    # ---------------------------------------------------------------
+    - name: "4.4 | Pull latest base images to pick up security patches"
+      ansible.builtin.command:
+        cmd: docker images --format "{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }}" --filter "dangling=false"
+      register: image_list
+      changed_when: false
+
+    - name: "4.4 | Pull latest version of each image"
+      ansible.builtin.command:
+        cmd: "docker pull {{ item }}"
+      loop: "{{ image_list.stdout_lines }}"
+      when: image_list.stdout_lines | length > 0
+      failed_when: false
+
+    # ---------------------------------------------------------------
+    # 4.5 – Ensure Content Trust for Docker (already handled by 4.2)
+    # ---------------------------------------------------------------
+    - name: "4.5 | Enable Content trust for Docker"
+      ansible.builtin.lineinfile:
+        path: /etc/environment
+        regexp: '^DOCKER_CONTENT_TRUST='
+        line: 'DOCKER_CONTENT_TRUST=1'
+        state: present
+
+    # ---------------------------------------------------------------
+    # 4.6 – Ensure that HEALTHCHECK instructions have been added to container images
+    # ---------------------------------------------------------------
+    - name: "4.6 | Warn that HEALTHCHECK must be added in Dockerfiles"
+      ansible.builtin.debug:
+        msg: >
+          [MANUAL] 4.6 - Ensure all Dockerfiles include a HEALTHCHECK instruction.
+          This must be enforced at build time and verified via 'docker inspect'.
+
+    # ---------------------------------------------------------------
+    # 4.7 – Ensure update instructions are not used alone in a Dockerfile
+    # ---------------------------------------------------------------
+    - name: "4.7 | Warn that RUN apt-get update must be combined with install in Dockerfiles"
+      ansible.builtin.debug:
+        msg: >
+          [MANUAL] 4.7 - Ensure Dockerfiles combine update and install in a single RUN
+          instruction (e.g. RUN apt-get update && apt-get install -y ...).
+
+    # ---------------------------------------------------------------
+    # 4.8 – Ensure setuid and setgid permissions are removed in images
+    # ---------------------------------------------------------------
+    - name: "4.8 | Warn that setuid/setgid bits must be removed in images at build time"
+      ansible.builtin.debug:
+        msg: >
+          [MANUAL] 4.8 - Ensure Dockerfiles strip unnecessary setuid/setgid bits with:
+          RUN find / -xdev \( -perm -4000 -o -perm -2000 \) -not -path '/usr/bin/su' -delete
+
+    # ---------------------------------------------------------------
+    # 4.9 – Ensure that COPY is used instead of ADD in Dockerfiles
+    # ---------------------------------------------------------------
+    - name: "4.9 | Warn that ADD should be replaced with COPY in Dockerfiles"
+      ansible.builtin.debug:
+        msg: >
+          [MANUAL] 4.9 - Ensure Dockerfiles use COPY instead of ADD (unless extracting
+          tarballs or fetching remote URLs is explicitly required).

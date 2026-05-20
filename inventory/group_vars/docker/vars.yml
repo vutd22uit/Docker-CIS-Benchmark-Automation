@@ -1,0 +1,4 @@
+---
+# Syslog destination for Docker daemon centralized logging (CIS 2.13)
+syslog_host: "127.0.0.1"
+syslog_port: "514"
